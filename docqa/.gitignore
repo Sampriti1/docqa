@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.env
+htmlcov/
+.coverage
+coverage.xml
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+.env.local
+
+# Docker
+*.log
+
+# Data
+/tmp/docqa_uploads/
+/tmp/docqa_faiss/
+*.faiss
+*.chunks
+
+# IDE
+.vscode/
+.idea/
+*.swp

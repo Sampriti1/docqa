@@ -1,0 +1,86 @@
+services:
+  mongo:
+    image: mongo:7
+    container_name: docqa_mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_DATABASE: docqa
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - docqa_net
+
+  redis:
+    image: redis:7-alpine
+    container_name: docqa_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - docqa_net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: docqa_backend
+    restart: unless-stopped
+    user: root
+    environment:
+      MONGODB_URL: mongodb://mongo:27017
+      MONGODB_DB: docqa
+      REDIS_URL: redis://redis:6379
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      SECRET_KEY: ${SECRET_KEY:-mysecretkey123456789}
+      UPLOAD_DIR: /tmp/docqa_uploads
+      FAISS_INDEX_PATH: /tmp/docqa_faiss
+      CORS_ORIGINS: '["http://localhost:3000","http://localhost"]'
+    volumes:
+      - uploads_data:/tmp/docqa_uploads
+      - faiss_data:/tmp/docqa_faiss
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - docqa_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: docqa_frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    networks:
+      - docqa_net
+
+volumes:
+  mongo_data:
+  redis_data:
+  uploads_data:
+  faiss_data:
+
+networks:
+  docqa_net:
+    driver: bridge
